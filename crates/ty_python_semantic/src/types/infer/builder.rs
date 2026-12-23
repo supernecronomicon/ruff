@@ -79,8 +79,8 @@ use crate::types::diagnostic::{
     MISMATCHED_NEWTYPE_NAME, MISMATCHED_SENTINEL_NAME, MISMATCHED_TYPE_ALIAS_NAME,
     MISSING_ATTRIBUTE, MISSING_UNION_ATTRIBUTE, NON_EXHAUSTIVE_MATCH, NOT_CALLABLE,
     POSSIBLY_MISSING_IMPLICIT_CALL, POSSIBLY_MISSING_SUBMODULE, UNRESOLVED_GLOBAL,
-    UNRESOLVED_REFERENCE, UNSOUND_ASSIGNMENT, UNSOUND_YIELD, UNSUPPORTED_OPERATOR, YieldKind,
-    add_mismatched_name_fix, autofix_with_notimplementederror,
+    UNRESOLVED_REFERENCE, UNSOUND_ASSIGNMENT, UNSOUND_YIELD, UNSUPPORTED_OPERATOR, UNTYPED_CALL,
+    YieldKind, add_mismatched_name_fix, autofix_with_notimplementederror,
     hint_if_stdlib_attribute_exists_on_other_versions,
     report_attempted_instantiation_of_abstract_class, report_attempted_protocol_instantiation,
     report_bad_dunder_delattr_call, report_bad_dunder_delete_call, report_call_to_abstract_method,
@@ -101,8 +101,8 @@ use crate::types::dict::dict_literal_key_value_types;
 use crate::types::display::scope_name_components;
 use crate::types::enums::{enum_ignored_names, is_enum_class_by_inheritance};
 use crate::types::function::{
-    FunctionDecorators, FunctionType, KnownFunction, OverloadLiteral, report_revealed_type,
-    same_module_uncached_raw_signature,
+    FunctionDecorators, FunctionType, KnownFunction, OverloadLiteral, function_has_annotations,
+    report_revealed_type, same_module_uncached_raw_signature,
 };
 use crate::types::generics::{GenericContext, Specialization, bind_typevar, typing_self};
 use crate::types::infer::builder::binary_expressions::{
@@ -9972,6 +9972,15 @@ impl<'db, 'ast> TypeInferenceBuilder<'db, 'ast> {
         };
         let revealed_type = self.revealed_type_for_call(&inferred);
         let mut bindings = inferred.into_bindings();
+
+        if self.context.is_lint_enabled(&UNTYPED_CALL)
+            && let Some(caller) = nearest_enclosing_function(db, self.index, self.scope())
+            && function_has_annotations(db, caller.definition(db)) == Some(true)
+            && bindings.calls_untyped_function(db)
+            && let Some(builder) = self.context.report_lint(&UNTYPED_CALL, func.as_ref())
+        {
+            builder.into_diagnostic("Call to an untyped function from a typed function");
+        }
 
         self.report_deprecated_call(
             func.as_ref(),

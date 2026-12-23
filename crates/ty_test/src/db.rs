@@ -387,12 +387,12 @@ fn mdtest_rule_selection(rules: Option<&Rules>, required_rule: Option<&str>) -> 
         // `experimental-syntax` is also an exception: we make use of `&` and `~` for intersection and
         // negation types in our tests for better readability.
         "experimental-syntax",
-        // The `unsound-*` rules and `redundant-condition-strict` are also exceptions because they
-        // are very strict, would result in lots of additional diagnostics in mdtests, and are not
-        // the default behaviour we'll show to our users.
+        // These strict rules would report many additional diagnostics in unrelated tests.
+        // Keep them opt-in as they are in the default configuration.
         "unsound-assignment",
         "unsound-return",
         "unsound-yield",
+        "untyped-call",
         "redundant-condition-strict",
         // This opt-in rule would report diagnostics on many unrelated match tests.
         "non-exhaustive-match",
