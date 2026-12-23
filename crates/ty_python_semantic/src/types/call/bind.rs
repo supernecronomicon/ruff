@@ -58,7 +58,7 @@ use crate::types::diagnostic::{
 use crate::types::enums::is_enum_class;
 use crate::types::function::{
     DataclassTransformerFlags, DataclassTransformerParams, FunctionType, KnownFunction,
-    OverloadLiteral,
+    OverloadLiteral, function_has_annotations,
 };
 use crate::types::generics::{
     ApplySpecialization, GenericContext, Specialization, SpecializationBuilder,
@@ -1306,6 +1306,25 @@ impl<'db> Bindings<'db> {
             .filter_map(move |(callable, function)| {
                 (function.is_overload(db) || callable.is_implicitly_invoked).then_some(function)
             })
+    }
+
+    /// Returns whether a union member has only unannotated matching declarations.
+    pub(crate) fn calls_untyped_function(&self, db: &'db dyn Db) -> bool {
+        self.elements.iter().any(|element| {
+            // A typed intersection member or overload can provide a valid signature
+            // even if a gradual argument also matches an untyped declaration.
+            let mut matches = element
+                .callables()
+                .flat_map(CallableBinding::matching_overloads)
+                .peekable();
+            matches.peek().is_some()
+                && matches.all(|(_, overload)| {
+                    overload.signature.definition().is_some_and(|definition| {
+                        !definition.file(db).is_stub(db)
+                            && function_has_annotations(db, definition) == Some(false)
+                    })
+                })
+        })
     }
 
     /// Returns an iterator over all `CallableBinding`s, flattening the two-level structure.

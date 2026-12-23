@@ -222,6 +222,7 @@ pub(crate) fn register_lints(registry: &mut LintRegistryBuilder) {
     registry.register_lint(&UNSUPPORTED_BASE);
     registry.register_lint(&UNSUPPORTED_DYNAMIC_BASE);
     registry.register_lint(&UNSUPPORTED_OPERATOR);
+    registry.register_lint(&UNTYPED_CALL);
     registry.register_lint(&UNUSED_COROUTINE);
     registry.register_alias(LintName::of("unused-awaitable"), &UNUSED_COROUTINE);
     registry.register_lint(&ZERO_STEPSIZE_IN_SLICE);
@@ -1767,6 +1768,15 @@ declare_lint! {
             "This rule has been split into multiple focussed rules with different severities.",
         ),
         default_level: Level::Error,
+    }
+}
+
+declare_lint! {
+    #[doc = include_str!("../../resources/lint_docs/untyped-call.md")]
+    pub(crate) static UNTYPED_CALL = {
+        summary: "detects calls to unannotated functions from annotated functions",
+        status: LintStatus::stable("1.6.0"),
+        default_level: Level::Ignore,
     }
 }
 

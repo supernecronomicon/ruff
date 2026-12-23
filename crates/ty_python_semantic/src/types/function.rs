@@ -91,7 +91,7 @@ use crate::types::{
 use crate::{Db, FxOrderSet, ProgramEnvironment};
 use ty_python_core::ast_ids::HasScopedUseId;
 use ty_python_core::ast_node_ref::AstNodeRef;
-use ty_python_core::definition::Definition;
+use ty_python_core::definition::{Definition, DefinitionKind};
 use ty_python_core::scope::ScopeId;
 use ty_python_core::{FileScopeId, ProgramFile, SemanticIndex, semantic_index};
 
@@ -2876,6 +2876,27 @@ pub(super) fn report_revealed_type<'db>(
             )),
         );
     }
+}
+
+/// Returns whether a function declares any parameter or return annotation.
+/// Other definitions have no function signature to inspect.
+#[salsa::tracked(returns(copy))]
+pub(super) fn function_has_annotations<'db>(
+    db: &'db dyn Db,
+    definition: Definition<'db>,
+) -> Option<bool> {
+    let DefinitionKind::Function(function) = definition.kind(db) else {
+        return None;
+    };
+    let module = parsed_module(db, definition.python_file(db)).load(db);
+    let node = function.node(&module);
+    Some(
+        node.returns.is_some()
+            || node
+                .parameters
+                .iter()
+                .any(|parameter| parameter.annotation().is_some()),
+    )
 }
 
 #[cfg(test)]
